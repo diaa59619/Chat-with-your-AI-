@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chat with Your Data | Intelligent Spreadsheet Analytics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+  <!-- Plotly draws the charts. If you are offline the app still works (tables only). -->
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <button id="menuBtn" class="icon-btn mobile-only" aria-label="Toggle data panel">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+    </button>
+    <div class="brand">
+      <div class="brand-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 3v18h18"/>
+          <path d="m19 9-5 5-4-4-3 3"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>Chat with Your Data</h1>
+        <span class="brand-sub">Verified Code-Powered Analytics</span>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="modeBadge" class="badge" title="Which engine writes the analysis code">
+        <span class="badge-dot"></span>
+        <span class="badge-label">built-in</span>
+      </span>
+      <button id="themeBtn" class="icon-btn" aria-label="Switch dark / light mode" title="Toggle color theme">
+        <svg class="theme-icon-light" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- ================= LEFT SIDEBAR ================= -->
+    <aside id="sidebar" class="sidebar" aria-label="Data panel">
+      <div class="sidebar-header">
+        <span class="sidebar-title">Dataset Inspector</span>
+      </div>
+
+      <section id="dropzone" class="dropzone" tabindex="0" role="button"
+               aria-label="Upload a spreadsheet: click or drop a file here">
+        <div class="dropzone-icon">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </div>
+        <p class="dropzone-main"><strong>Drop CSV or Excel here</strong></p>
+        <p class="dropzone-sub">or click to browse from device</p>
+        <span class="dropzone-hint">Supports .csv, .xlsx, .tsv (max 50 MB)</span>
+        <input id="fileInput" type="file" accept=".csv,.tsv,.txt,.xlsx,.xls" hidden>
+        <div id="progress" class="progress" hidden><div id="progressBar"></div></div>
+      </section>
+
+      <div id="fileInfo" hidden>
+        <div class="file-card">
+          <div class="file-card-top">
+            <span class="file-icon">📊</span>
+            <div class="file-card-details">
+              <h2 id="fileName"></h2>
+              <p id="fileStats" class="muted"></p>
+            </div>
+          </div>
+          <div class="sheet-control">
+            <label for="sheetSelect" id="sheetLabel" hidden>Active Sheet</label>
+            <select id="sheetSelect" hidden></select>
+          </div>
+        </div>
+
+        <div id="dateQuestion" class="notice notice-warning" hidden>
+          <div class="notice-header">
+            <strong>📅 Ambiguous Date Format</strong>
+          </div>
+          <p>Dates like 03/04/2024 can mean Day/Month or Month/Day. Which format is your dataset using?</p>
+          <div class="notice-actions">
+            <button class="btn btn-sm btn-outline" data-order="dayfirst">Day / Month / Year</button>
+            <button class="btn btn-sm btn-outline" data-order="monthfirst">Month / Day / Year</button>
+          </div>
+        </div>
+
+        <div id="spellingBox"></div>
+        <div id="warningBox"></div>
+
+        <details class="section-details" open>
+          <summary>
+            <span class="summary-title">Columns & Semantic Types</span>
+          </summary>
+          <ul id="columnList" class="column-list"></ul>
+        </details>
+
+        <details class="section-details">
+          <summary>
+            <span class="summary-title">Data Preview (first 20 rows)</span>
+          </summary>
+          <div id="preview" class="table-wrap"></div>
+        </details>
+
+        <details class="section-details">
+          <summary>
+            <span class="summary-title">Data Preparation Audit Log</span>
+          </summary>
+          <ul id="prepLog" class="prep-log"></ul>
+        </details>
+
+        <button id="deleteBtn" class="danger-btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+          Delete current session
+        </button>
+      </div>
+    </aside>
+
+    <!-- ================= MAIN CHAT ================= -->
+    <main class="chat">
+      <div id="messages" class="messages" aria-live="polite">
+        <div class="welcome">
+          <div class="welcome-badge">Natural Language Data Intelligence</div>
+          <h2>Explore & Ask Anything About Your Data</h2>
+          <p class="welcome-desc">
+            Upload any CSV or Excel file on the left. Every calculation is performed by executing real, verified Python code in a safe sandbox—ensuring transparent, audit-ready numbers with zero hallucination.
+          </p>
+
+          <div class="welcome-cards">
+            <div class="welcome-card">
+              <div class="wc-icon">🎯</div>
+              <div class="wc-content">
+                <strong>Natural Queries</strong>
+                <span>Ask questions in plain English, with typo tolerance and smart synonym matching.</span>
+              </div>
+            </div>
+            <div class="welcome-card">
+              <div class="wc-icon">⚡</div>
+              <div class="wc-content">
+                <strong>Audited Accuracy</strong>
+                <span>Inspect the exact Python code and mathematical verification under "How I got this".</span>
+              </div>
+            </div>
+            <div class="welcome-card">
+              <div class="wc-icon">📈</div>
+              <div class="wc-content">
+                <strong>Interactive Visuals</strong>
+                <span>Switch between bar charts, trends, and data tables with one click.</span>
+              </div>
+            </div>
+          </div>
+
+          <p class="sample-hint">Tip: Try sample files in the <code>sample_data/</code> folder, such as <code>sales.csv</code>!</p>
+        </div>
+      </div>
+
+      <div id="chips" class="chips" aria-label="Active filters"></div>
+      <div id="starters" class="starters"></div>
+
+      <div class="ask-container">
+        <form id="askForm" class="ask" autocomplete="off">
+          <label for="question" class="sr-only">Your question</label>
+          <div class="input-wrapper">
+            <span class="input-icon">🔍</span>
+            <input id="question" type="text" placeholder="Upload a file first to start asking questions…" disabled maxlength="1000">
+            <button type="button" id="micBtn" class="icon-btn mic-btn" aria-label="Ask by voice" title="Voice dictation" hidden>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                <line x1="12" y1="19" x2="12" y2="23"/>
+                <line x1="8" y1="23" x2="16" y2="23"/>
+              </svg>
+            </button>
+          </div>
+          <button type="submit" id="sendBtn" class="send-btn" disabled>
+            <span>Ask</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="22" y1="2" x2="11" y2="13"></line>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+          </button>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
