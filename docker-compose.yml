@@ -1,0 +1,25 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - DATA_DIR=/data
+    # ---- security hardening ----
+    read_only: true                 # the container filesystem cannot be changed...
+    tmpfs:
+      - /data:size=512m,uid=1000    # ...except these temporary, in-memory folders
+      - /tmp:size=256m
+    cap_drop: [ALL]                 # no special Linux privileges
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 3g
+    cpus: 2
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
